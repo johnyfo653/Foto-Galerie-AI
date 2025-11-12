@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Foto Galerie AI</title>
+<style>
+:root {
+  --accent: #007aff;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+body {
+  margin:0; padding:0;
+  background: var(--bg);
+  color: var(--text);
+  transition: background .3s,color .3s;
+}
+body.light {--bg:#f0f0f0;--text:#111;}
+body.dark {--bg:#111;--text:#eee;}
+header {
+  backdrop-filter: blur(20px);
+  background: rgba(255,255,255,0.4);
+  border-bottom:1px solid rgba(255,255,255,0.2);
+  padding:10px 20px;
+  display:flex; align-items:center; justify-content:space-between;
+  position:sticky;top:0;z-index:10;
+}
+nav button {
+  background:none;border:none;color:var(--text);
+  font-size:1.2em;margin-left:10px;cursor:pointer;
+}
+main {padding:20px;}
+#gallery {
+  display:grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px,1fr));
+  gap:15px;
+}
+.photo {
+  position:relative;
+  border-radius:12px;
+  overflow:hidden;
+  box-shadow:0 2px 6px rgba(0,0,0,0.2);
+}
+.photo img {width:100%;height:100%;object-fit:cover;}
+.photo span {
+  position:absolute;bottom:5px;left:5px;
+  background:rgba(0,0,0,0.5);
+  color:#fff;padding:2px 6px;border-radius:6px;font-size:0.8em;
+}
+button.primary {
+  background:var(--accent);color:#fff;border:none;
+  padding:10px 20px;border-radius:8px;font-size:1em;cursor:pointer;
+}
+#aiStatus{margin:10px 0;color:var(--accent);}
+#settings {
+  display:none;
+  backdrop-filter:blur(25px);
+  background:rgba(255,255,255,0.5);
+  border:1px solid rgba(255,255,255,0.3);
+  border-radius:12px;
+  padding:20px;
+  max-width:400px;
+  margin:30px auto;
+}
+input[type=text],input[type=password]{width:100%;padding:8px;border-radius:8px;border:1px solid #ccc;}
+</style>
+</head>
+<body class="light">
+<header>
+  <h1>📸 Foto Galerie AI</h1>
+  <nav>
+    <button onclick="uploadPhoto()">📷</button>
+    <button onclick="analyzePhotos()">🧠</button>
+    <button onclick="toggleSettings()">⚙️</button>
+  </nav>
+</header>
+<main>
+  <input type="file" id="uploadInput" accept="image/*" multiple hidden>
+  <button class="primary" onclick="googleLogin()">🔗 Připojit Google Fotky</button>
+  <div id="aiStatus"></div>
+  <div id="gallery"></div>
+
+  <div id="settings">
+    <h2>⚙️ Nastavení</h2>
+    <label>OpenAI API klíč</label>
+    <input type="password" id="openaiKey" placeholder="sk-...">
+    <label>Licenční klíč ROMAN2025</label>
+    <input type="text" id="romanKey" placeholder="Zadej klíč">
+    <button class="primary" onclick="saveSettings()">💾 Uložit</button>
+  </div>
+</main>
+<footer style="text-align:center;opacity:0.6;padding:10px;font-size:0.8em">
+  © 2025 Roman F. Apps – Foto Galerie AI
+</footer>
+
+<script>
+const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+document.body.classList.toggle("dark", prefersDark);
+document.body.classList.toggle("light", !prefersDark);
+
+let photos = [];
+let openaiKey = localStorage.getItem("openaiKey") || "";
+let romanKey = localStorage.getItem("romanKey") || "";
+
+// ⚙️ Nastavení
+function toggleSettings(){
+  const s=document.getElementById("settings");
+  s.style.display = s.style.display==="none"?"block":"none";
+}
+function saveSettings(){
+  openaiKey=document.getElementById("openaiKey").value;
+  romanKey=document.getElementById("romanKey").value;
+  localStorage.setItem("openaiKey",openaiKey);
+  localStorage.setItem("romanKey",romanKey);
+  alert("✅ Nastavení uloženo.");
+}
+
+// 📷 Lokální upload
+function uploadPhoto(){ document.getElementById("uploadInput").click(); }
+document.getElementById("uploadInput").addEventListener("change",(e)=>{
+  for(const f of e.target.files){
+    const url=URL.createObjectURL(f);
+    photos.push({src:url,caption:""});
+  }
+  renderGallery();
+});
+
+// 🧠 AI analýza přes backend
+async function analyzePhotos(){
+  const status=document.getElementById("aiStatus");
+  if(!openaiKey){status.textContent="⚠️ Zadej OpenAI klíč v nastavení!";return;}
+  status.textContent="🧠 Probíhá analýza fotek...";
+  for(const p of photos){
+    const res=await fetch('/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:p.src})});
+    const data=await res.json();
+    p.caption=data.caption||'AI popisek';
+  }
+  renderGallery();
+  status.textContent="✅ Hotovo!";
+}
+
+// 🔗 Google OAuth (redirect)
+function googleLogin(){
+  fetch('/google-login').then(r=>r.json()).then(d=>{
+    window.location.href=d.url;
+  });
+}
+
+// 🖼️ Zobrazení fotek
+function renderGallery(){
+  const g=document.getElementById("gallery");
+  g.innerHTML="";
+  photos.forEach(p=>{
+    const div=document.createElement("div");
+    div.className="photo";
+    div.innerHTML=`<img src="${p.src}"><span>${p.caption||""}</span>`;
+    g.appendChild(div);
+  });
+}
+</script>
+</body>
+</html>
